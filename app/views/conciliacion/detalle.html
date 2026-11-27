@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}Conciliación {{ c.periodo }}{% endblock %}
+{% block contenido %}
+{% set textos = {'OK': 'Cuadra', 'VALOR_DIFERENTE': 'Valor diferente', 'NO_IDENTIFICADO': 'Pago no identificado',
+                 'NO_EN_EXTRACTO': 'Registrado pero no está en el extracto', 'YA_CONCILIADO': 'Ya estaba conciliado'} %}
+<div class="encabezado">
+  <div>
+    <div class="miga"><a href="{{ url_for('conciliacion.listado') }}">Conciliación</a></div>
+    <h1>Conciliación del periodo {{ c.periodo }}</h1>
+    <p class="sub">Realizada el {{ c.fecha|fecha }}</p>
+  </div>
+  <span class="estado {{ 'estado-CERRADA' if c.cerrada else 'estado-RECHAZADA' }}">{{ c.estadoTexto }}</span>
+</div>
+
+<div class="cifras">
+  <div class="cifra-bloque"><b>{{ c.totalExtracto|pesos }}</b><span>según el extracto</span></div>
+  <div class="cifra-bloque"><b>{{ c.totalRegistrado|pesos }}</b><span>registrado en el SGI</span></div>
+  <div class="cifra-bloque {{ 'alerta' if c.diferencia or c.conDiferencias }}"><b>{{ c.diferencia|pesos }}</b><span>de diferencia</span></div>
+</div>
+
+<div class="columnas">
+  <section class="bloque">
+    <h2>Detalle</h2>
+    <div class="tabla-envoltura"><table>
+      <thead><tr><th>Fecha</th><th>Referencia</th><th>Incapacidades</th><th>Resultado</th><th class="num">Extracto</th><th class="num">SGI</th></tr></thead>
+      <tbody>{% for l in c.lineas() %}
+        <tr><td class="tab">{{ l.fecha }}</td><td>{{ l.referencia }}</td><td>{{ l.incapacidades|join(', ') or '—' }}</td>
+          <td class="{{ '' if l.estado == 'OK' else 'vencido' }}">{{ textos.get(l.estado, l.estado) }}</td>
+          <td class="num">{{ l.valor|pesos }}</td><td class="num">{{ (l.valorRegistrado or 0)|pesos }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <div>
+    {% if c.cerrada %}
+    <section class="bloque"><h2>Resultado</h2>
+      <p>Sin diferencias. Expedientes del periodo cerrados e información médica destruida.</p></section>
+    {% elif c.conDiferencias %}
+    <section class="bloque {{ 'siguiente' if not c.revisada and current_user.tienePermiso('revisar_conciliacion') }}">
+      <h2>Revisión de Contabilidad</h2>
+      {% if c.revisada %}
+        <p>{{ c.observacionContabilidad }}</p>
+      {% elif current_user.tienePermiso('revisar_conciliacion') %}
+        <form method="post" action="{{ url_for('conciliacion.revisar', id_=c.id) }}">{{ csrf() }}
+          <div class="campo"><label for="observacion">Observación</label>
+            <textarea id="observacion" name="observacion" required minlength="5" placeholder="Qué se encontró y qué se debe corregir"></textarea></div>
+          <div class="pie-formulario"><button class="boton" type="submit">Registrar revisión</button></div>
+        </form>
+      {% else %}<p>Pendiente de revisión por Contabilidad.</p>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

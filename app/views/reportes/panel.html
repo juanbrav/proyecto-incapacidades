@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import plazo, csrf %}
+{% block titulo %}Panel{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Panel</h1></div>
+  {% if current_user.tienePermiso('incapacidades') %}
+  <div class="acciones"><a class="boton" href="{{ url_for('incapacidades.nueva') }}"><svg class="icono"><use href="#i-mas"/></svg>Registrar incapacidad</a></div>
+  {% endif %}
+</div>
+
+{% set conteo = indicadores.conteo %}
+<section class="bloque riel-panel" aria-labelledby="titulo-riel">
+  <h2 id="titulo-riel"><svg class="icono"><use href="#i-archivo"/></svg>Incapacidades por estado</h2>
+  <ol class="riel">
+    {% for e in camino %}
+      {% set n = conteo.get(e, 0) %}
+      <li class="{{ 'con-datos' if n }}">
+        <a class="etapa" href="{{ url_for('incapacidades.listado', estado=e.value) }}">
+          <span class="cifra {{ 'cero' if not n }}" data-contar="{{ n }}">{{ n }}</span>
+          <span class="punto" aria-hidden="true"></span>
+          <span class="nombre">{{ e.etiqueta }}</span>
+        </a>
+        {% for desvio, origen in desvios.items() if origen == e and conteo.get(desvio, 0) %}
+          <a class="desvio {{ 'grave' if desvio.value == 'DADA_DE_BAJA' }}" href="{{ url_for('incapacidades.listado', estado=desvio.value) }}">
+            {{ conteo.get(desvio) }} {{ desvio.etiqueta|lower }}</a>
+        {% endfor %}
+      </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<div class="cifras">
+  <div class="cifra-bloque"><span class="medalla"><svg class="icono"><use href="#i-carpeta"/></svg></span>
+    <div><b data-contar="{{ indicadores.activas }}">{{ indicadores.activas }}</b><span>En trámite</span></div></div>
+  <div class="cifra-bloque"><span class="medalla"><svg class="icono"><use href="#i-dinero"/></svg></span>
+    <div><b data-contar="{{ indicadores.carteraTotal }}" data-formato="pesos">{{ indicadores.carteraTotal|pesos }}</b><span>Por cobrar a EPS y ARL</span></div></div>
+  <div class="cifra-bloque {{ 'alerta' if indicadores.carteraVencida }}"><span class="medalla"><svg class="icono"><use href="#i-reloj"/></svg></span>
+    <div><b data-contar="{{ indicadores.carteraVencida }}" data-formato="pesos">{{ indicadores.carteraVencida|pesos }}</b><span>Pago vencido</span></div></div>
+</div>
+
+<div class="columnas-iguales">
+  <section class="bloque" aria-labelledby="titulo-plazos">
+    <div class="bloque-titulo"><h2 id="titulo-plazos"><svg class="icono"><use href="#i-calendario"/></svg>Por transcribir</h2>
+      <a href="{{ url_for('incapacidades.listado', estado='VERIFICADA') }}" class="pequeno">Ver todas</a></div>
+    {% if porVencer %}
+    <ul class="lista-simple">
+      {% for i in porVencer %}
+      <li><span><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a><br>
+        <span class="suave pequeno">{{ i.colaborador.nombres }} · {{ i.entidad.nombre }}</span></span>
+        <span class="pequeno">{{ plazo(i.fechaLimiteTranscripcion, hoy) }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vacio">Sin incapacidades por transcribir.</p>{% endif %}
+  </section>
+
+  {% if current_user.tienePermiso('alertas') %}
+  <section class="bloque" aria-labelledby="titulo-alertas">
+    <div class="bloque-titulo"><h2 id="titulo-alertas"><svg class="icono"><use href="#i-alerta"/></svg>Alertas pendientes</h2>
+      <a href="{{ url_for('reportes.alertas') }}" class="pequeno">Ver todas</a></div>
+    {% if alertas %}
+      {% for a in alertas %}
+      <div class="alerta-item {{ 'urgente' if a.urgente }}">
+        <span class="marcador"><svg class="icono"><use href="#i-{{ 'error' if a.urgente else 'aviso' }}"/></svg></span>
+        <div><span class="tipo">{{ a.tipoTexto }}</span><p class="pequeno">{{ a.mensaje }}</p></div>
+        {% if a.incapacidad %}<a class="boton secundario pequeno" href="{{ url_for('incapacidades.detalle', id_=a.incapacidad_id) }}">Abrir</a>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}<p class="vacio">Sin alertas pendientes.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

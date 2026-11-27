@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}SGI{% endblock %} · SGI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sgi.css') }}">
+</head>
+<body><main class="principal">{% block contenido %}{% endblock %}</main></body>
+</html>

@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, estado, riel, plazo, filaSoporte %}
+{% block titulo %}{{ inc.consecutivo }}{% endblock %}
+{% block contenido %}
+{% set E = inc.estado.value %}
+<div class="encabezado">
+  <div>
+    <div class="miga"><a href="{{ url_for('incapacidades.listado') }}">{{ 'Mis incapacidades' if soloPropias else 'Incapacidades' }}</a></div>
+    <h1>{{ inc.consecutivo }} · {{ inc.colaborador.nombres }}</h1>
+    <p class="sub">{{ inc.tipoEventoTexto }} del {{ inc.fechaInicio|fecha }} al {{ inc.fechaFin|fecha }} ({{ inc.dias }} días) ante {{ inc.entidad.nombre }}</p>
+  </div>
+  <div>{{ estado(inc.estado) }}</div>
+</div>
+
+<section class="bloque" aria-label="Recorrido de la incapacidad">{{ riel(inc) }}</section>
+
+<div class="columnas">
+  <div>
+    {# ----- Acción siguiente según el estado (ST-01) ----- #}
+    {% if E in ('DOC_INCOMPLETA', 'RECIBIDA') and (current_user.tienePermiso('incapacidades') or soloPropias) %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-carpeta"/></svg>Faltan documentos</h2>
+      <div class="chips" style="margin-bottom:.6rem">{% for f in faltantes %}<span class="chip">{{ TIPOS_DOCUMENTO[f] }}</span>{% endfor %}</div>
+      <dl class="datos" style="margin-bottom:1rem">
+        {% if inc.fechaLimiteSoportes %}<dt>Plazo de entrega</dt><dd>{{ plazo(inc.fechaLimiteSoportes, hoy) }}</dd>{% endif %}
+        {% if inc.segundoLlamado %}<dt>Segundo llamado</dt><dd>Enviado</dd>{% endif %}
+      </dl>
+      <form method="post" action="{{ url_for('incapacidades.cargarSoportes', id_=inc.id) }}" enctype="multipart/form-data">
+        {{ csrf() }}
+        <div id="listaFaltantes">
+          {% for f in faltantes %}{{ filaSoporte(TIPOS_DOCUMENTO, f) }}{% else %}{{ filaSoporte(TIPOS_DOCUMENTO) }}{% endfor %}
+        </div>
+        <div class="pie-formulario">
+          <button class="boton" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Cargar documentos</button>
+          <button type="button" class="boton secundario pequeno" data-agregar-fila="listaFaltantes"><svg class="icono"><use href="#i-mas"/></svg>Agregar documento</button>
+        </div>
+      </form>
+    </section>
+
+    {% elif E in ('VERIFICADA', 'RECHAZADA') and current_user.tienePermiso('transcripcion') %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-correo"/></svg>{{ 'Nueva radicación' if E == 'RECHAZADA' else 'Radicación ante la entidad' }}</h2>
+      <dl class="datos" style="margin-bottom:1.1rem">
+        {% if E == 'RECHAZADA' %}<dt>Causal de rechazo</dt><dd>{{ inc.transcripcionVigente().causalRechazo }}</dd>{% endif %}
+        <dt>Plazo</dt><dd>{{ plazo(inc.fechaLimiteTranscripcion, hoy) }}</dd>
+        <dt>Canal</dt><dd>{{ CANALES[inc.entidad.canalTranscripcion] }}</dd>
+        {% if probabilidad is not none %}<dt>Rechazo estimado</dt><dd>{{ (probabilidad * 100)|round|int }} %</dd>{% endif %}
+      </dl>
+      <a class="boton" href="{{ url_for('transcripcion.registrar', id_=inc.id) }}"><svg class="icono"><use href="#i-flecha"/></svg>Registrar transcripción</a>
+    </section>
+
+    {% elif E == 'TRANSCRITA' and (current_user.tienePermiso('pagos') or current_user.tienePermiso('transcripcion')) %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-correo"/></svg>Respuesta de la entidad</h2>
+      {% if current_user.tienePermiso('pagos') %}
+      <form method="post" action="{{ url_for('pagos.aceptacion', id_=inc.id) }}">
+        {{ csrf() }}
+        <h3>Aceptada</h3>
+        <div class="campos" style="margin-top:.75rem">
+          <div class="campo"><label for="tiempoPagoDias">Tiempo de pago (días)</label>
+            <input type="number" id="tiempoPagoDias" name="tiempoPagoDias" min="1" max="365" required value="30"></div>
+          <div class="campo"><label for="fechaRespuesta">Fecha de la respuesta</label>
+            <input type="date" id="fechaRespuesta" name="fechaRespuesta" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}"></div>
+        </div>
+        <div class="pie-formulario"><button class="boton" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Registrar aceptación</button></div>
+      </form>
+      {% endif %}
+      {% if current_user.tienePermiso('transcripcion') %}
+      <form method="post" action="{{ url_for('transcripcion.rechazo', id_=inc.id) }}">
+        {{ csrf() }}
+        <h3>Rechazada</h3>
+        <div class="campos" style="margin-top:.75rem">
+          <div class="campo ancho"><label for="causal">Causal informada por la entidad</label>
+            <textarea id="causal" name="causal" required minlength="5"></textarea></div>
+          <div class="campo"><label for="fechaRechazo">Fecha de la respuesta</label>
+            <input type="date" id="fechaRechazo" name="fechaRespuesta" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}"></div>
+        </div>
+        <div class="pie-formulario"><button class="boton peligro" type="submit"><svg class="icono"><use href="#i-error"/></svg>Registrar rechazo</button></div>
+      </form>
+      {% endif %}
+    </section>
+
+    {% elif E == 'COBRADA' and current_user.tienePermiso('pagos') %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-pago"/></svg>Registro del pago</h2>
+      <dl class="datos" style="margin-bottom:1.1rem">
+        <dt>Pago esperado</dt><dd>{{ inc.fechaPagoEsperada|fecha }}{% if inc.pagoVencido() %} <span class="vencido">· vencido hace {{ (hoy - inc.fechaPagoEsperada).days }} días</span>{% endif %}</dd>
+        <dt>Saldo pendiente</dt><dd class="num"><strong>{{ inc.saldoPendiente()|pesos }}</strong></dd>
+      </dl>
+      <form method="post" action="{{ url_for('pagos.pago', id_=inc.id) }}">
+        {{ csrf() }}
+        <div class="campos">
+          <div class="campo"><label for="valor">Valor recibido</label>
+            <input type="text" inputmode="numeric" id="valor" name="valor" required value="{{ inc.saldoPendiente() }}"></div>
+          <div class="campo"><label for="fechaPago">Fecha de la transferencia</label>
+            <input type="date" id="fechaPago" name="fecha" required value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}"></div>
+          <div class="campo ancho"><label for="referencia">Referencia de la transferencia</label>
+            <input type="text" id="referencia" name="referencia" required maxlength="40"></div>
+        </div>
+        <div class="pie-formulario"><button class="boton" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Registrar pago</button></div>
+      </form>
+      {% if inc.gestionCobro and current_user.tienePermiso('cobro') %}
+        <p class="nota" style="margin-top:1.2rem">Gestión de cobro: {{ inc.gestionCobro.etapa.etiqueta|lower }} ·
+          <a href="{{ url_for('pagos.cobroDetalle', id_=inc.gestionCobro.id) }}">Ver la gestión</a></p>
+      {% elif inc.pagoVencido() and current_user.tienePermiso('cobro') %}
+      <form method="post" action="{{ url_for('pagos.iniciarCobroIncapacidad', id_=inc.id) }}">
+        {{ csrf() }}
+        <button class="boton secundario" type="submit"><svg class="icono"><use href="#i-cobro"/></svg>Iniciar cobro persuasivo</button>
+      </form>
+      {% endif %}
+    </section>
+
+    {% elif E == 'PAGADA' %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-conciliar"/></svg>Pendiente de conciliación</h2>
+      <p>Pago completo recibido.</p>
+      {% if current_user.tienePermiso('conciliar') %}<a class="boton secundario" href="{{ url_for('conciliacion.listado') }}"><svg class="icono"><use href="#i-flecha"/></svg>Ir a conciliación</a>{% endif %}
+    </section>
+    {% endif %}
+
+    {# ----- Liquidación ----- #}
+    {% if inc.liquidacion %}
+    {% set l = inc.liquidacion %}
+    <section class="bloque">
+      <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-dinero"/></svg>Valor a reconocer</h2><span class="suave pequeno">IBC {{ l.ibc|pesos }} · valor diario {{ (l.ibc / 30)|round|int|pesos }}</span></div>
+      <div class="tabla-envoltura"><table>
+        <thead><tr><th class="num">Días</th><th class="num">Cantidad</th><th class="num">Porcentaje</th><th>Paga</th><th class="num">Valor</th></tr></thead>
+        <tbody>
+        {% for t in l.tramos() %}
+          <tr><td class="num">{{ t.desde }} a {{ t.hasta }}</td><td class="num">{{ t.dias }}</td><td class="num">{{ t.porcentaje }} %</td>
+              <td>{{ PAGADORES[t.pagador] }}</td><td class="num">{{ t.valor|pesos }}</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="4">A cargo de la empresa</td><td class="num">{{ l.valorEmpresa|pesos }}</td></tr>
+          <tr><td colspan="4">A cobrar a {{ inc.entidad.nombre }}</td><td class="num">{{ l.valorEntidad|pesos }}</td></tr>
+          {% if l.valorFondo %}<tr><td colspan="4">Trámite ante el fondo de pensiones (desde el día 181)</td><td class="num">{{ l.valorFondo|pesos }}</td></tr>{% endif %}
+        </tfoot>
+      </table></div>
+      {% if l.diaInicial > 1 %}<p class="suave pequeno" style="margin-top:.75rem">Prórroga de {{ inc.prorrogaDe.consecutivo }}: días contados desde el día {{ l.diaInicial }}.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {# ----- Soportes ----- #}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-carpeta"/></svg>Soportes</h2>
+      {% if inc.soportes %}
+      <ul class="lista-simple">
+        {% for s in inc.soportes %}
+        <li><span>{{ s.tipoTexto }}<br><span class="suave pequeno">{{ s.nombreArchivo }} · {{ s.fechaCarga|fechahora }}</span></span>
+          {% if s.destruido %}<span class="suave pequeno">Destruido el {{ s.fechaDestruccion|fechahora }}</span>
+          {% else %}<a href="{{ url_for('incapacidades.descargarSoporte', documento_id=s.id) }}" target="_blank" rel="noopener" class="boton secundario pequeno">Ver</a>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="vacio">No hay soportes cargados.</p>{% endif %}
+    </section>
+
+    {# ----- Transcripciones y pagos ----- #}
+    {% if inc.transcripciones %}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-correo"/></svg>Radicaciones ante la entidad</h2>
+      <div class="tabla-envoltura"><table>
+        <thead><tr><th>Fecha</th><th>Radicado</th><th>Canal</th><th>Resultado</th></tr></thead>
+        <tbody>{% for t in inc.transcripciones %}
+          <tr><td class="tab">{{ t.fecha|fecha }}{% if t.extemporanea %}<br><span class="vencido pequeno">Fuera de plazo</span>{% endif %}</td>
+              <td>{{ t.radicado }}</td><td>{{ t.canalTexto }}</td>
+              <td>{{ t.resultadoTexto }}{% if t.causalRechazo %}<br><span class="suave pequeno">{{ t.causalRechazo }}</span>{% endif %}
+                  {% if t.aceptada %}<br><span class="suave pequeno">Pago en {{ t.tiempoPagoDias }} días</span>{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+    {% endif %}
+    {% if inc.aplicacionesPago %}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-pago"/></svg>Pagos recibidos</h2>
+      <div class="tabla-envoltura"><table>
+        <thead><tr><th>Fecha</th><th>Referencia</th><th>Conciliado</th><th class="num">Valor</th></tr></thead>
+        <tbody>{% for a in inc.aplicacionesPago %}
+          <tr><td class="tab">{{ a.pago.fecha|fecha }}</td><td>{{ a.pago.referencia }}</td><td>{{ 'Sí' if a.pago.conciliado else 'No' }}</td><td class="num">{{ a.valor|pesos }}</td></tr>
+        {% endfor %}</tbody>
+        <tfoot><tr><td colspan="3">Saldo pendiente</td><td class="num">{{ inc.saldoPendiente()|pesos }}</td></tr></tfoot>
+      </table></div>
+    </section>
+    {% endif %}
+  </div>
+
+  <div>
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-colaborador"/></svg>Datos</h2>
+      <dl class="datos">
+        <dt>Colaborador</dt><dd>{{ inc.colaborador.nombres }}<br><span class="suave">{{ inc.colaborador.documento }} · {{ inc.colaborador.cargo }}</span></dd>
+        <dt>Diagnóstico</dt><dd>{{ inc.diagnostico }}</dd>
+        <dt>Entidad</dt><dd>{{ inc.entidad.nombre }} ({{ inc.entidad.tipo }})</dd>
+        {% if inc.numeroFURAT %}<dt>FURAT</dt><dd>{{ inc.numeroFURAT }}</dd>{% endif %}
+        {% if inc.fechaNacimiento %}<dt>Nacimiento</dt><dd>{{ inc.fechaNacimiento|fecha }}</dd>{% endif %}
+        <dt>Entregada</dt><dd>{{ inc.fechaEntrega|fecha }}{% if inc.entregaExtemporanea %} <span class="proximo pequeno">· fuera de plazo</span>{% endif %}</dd>
+        <dt>Límite para transcribir</dt><dd>{{ inc.fechaLimiteTranscripcion|fecha }}</dd>
+        {% if inc.prorrogaDe %}<dt>Prórroga de</dt><dd><a href="{{ url_for('incapacidades.detalle', id_=inc.prorrogaDe.id) }}">{{ inc.prorrogaDe.consecutivo }}</a></dd>{% endif %}
+        {% if inc.prorrogas %}<dt>Prórrogas</dt><dd>{% for p in inc.prorrogas %}<a href="{{ url_for('incapacidades.detalle', id_=p.id) }}">{{ p.consecutivo }}</a>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+        <dt>Días acumulados</dt><dd class="num">{{ inc.diasAcumulados() }}</dd>
+        {% if inc.transcritaPorEPS %}<dt>Transcrita por la EPS</dt><dd>Sí</dd>{% endif %}
+      </dl>
+      {% if inc.observaciones %}<p class="nota aviso pequeno" style="margin-top:1rem">{{ inc.observaciones }}</p>{% endif %}
+    </section>
+
+    {% if inc.alertas and not soloPropias %}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-alerta"/></svg>Alertas</h2>
+      {% for a in inc.alertas|sort(attribute='id', reverse=true) %}
+      <div class="alerta-item {{ 'urgente' if a.urgente and not a.atendida }} {{ 'atendida' if a.atendida }}">
+        <span class="marcador"><svg class="icono"><use href="#i-{{ 'ok' if a.atendida else ('error' if a.urgente else 'aviso') }}"/></svg></span>
+        <div><span class="tipo">{{ a.tipoTexto }}</span>{% if a.atendida %} <span class="suave pequeno">· atendida</span>{% endif %}
+          <p class="pequeno">{{ a.mensaje }}</p></div>
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-reloj"/></svg>Historial</h2>
+      <ul class="lista-simple historial">
+        {% for fecha, texto in inc.lineasHistorial() %}<li><time>{{ fecha }}</time>{{ texto }}</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

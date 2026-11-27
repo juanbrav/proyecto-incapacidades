@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, estado %}
+{% block titulo %}Cobro a {{ g.entidad.nombre }}{% endblock %}
+{% block contenido %}
+{% set etapas = [('PERSUASIVO', 'Persuasivo'), ('CARTERA', 'Cartera'), ('JURIDICO', 'Jurídico')] %}
+{% set orden = {'PERSUASIVO': 0, 'CARTERA': 1, 'JURIDICO': 2, 'RECAUDADA': 3, 'DADA_DE_BAJA': 3} %}
+<div class="encabezado">
+  <div>
+    <div class="miga"><a href="{{ url_for('pagos.cobroListado') }}">Gestión de cobro</a></div>
+    <h1>Cobro a {{ g.entidad.nombre }}</h1>
+    <p class="sub">Iniciado el {{ g.fechaInicio|fecha }} · {{ g.diasEnCobro() }} días en cobro · saldo {{ g.saldo|pesos }}</p>
+  </div>
+  <div>{{ estado(g.etapa) }}</div>
+</div>
+
+<section class="bloque" aria-label="Etapas del cobro">
+  <ol class="riel" style="grid-template-columns: repeat(4, 1fr)">
+    {% for clave, nombre in etapas %}
+      {% set pos = orden[g.etapa.value] %}
+      <li class="{{ 'hecho' if loop.index0 < pos else ('actual' if loop.index0 == pos else '') }}">
+        {% if loop.index0 > 0 and loop.index0 <= pos %}<span class="tramo-hecho" aria-hidden="true"></span>{% endif %}
+        <span class="punto" aria-hidden="true"></span><span class="nombre">{{ nombre }}</span>
+        {% if clave == 'PERSUASIVO' %}<span class="suave pequeno">Requerimientos: {{ g.requerimientos }} de 2</span>{% endif %}
+      </li>
+    {% endfor %}
+    <li class="{{ 'hecho' if not g.abierta else '' }}">
+      {% if not g.abierta %}<span class="tramo-hecho" aria-hidden="true"></span>{% endif %}
+      <span class="punto" aria-hidden="true"></span>
+      <span class="nombre">{{ g.etapa.etiqueta if not g.abierta else 'Recaudada o dada de baja' }}</span>
+    </li>
+  </ol>
+</section>
+
+<div class="columnas">
+  <div>
+    {% if g.abierta %}
+    <section class="bloque siguiente">
+      <h2><svg class="icono"><use href="#i-flecha"/></svg>Siguiente paso</h2>
+      {% if g.etapa.value == 'PERSUASIVO' %}
+        {% if g.requerimientos < 2 %}
+        <form method="post" action="{{ url_for('pagos.cobroAccion', id_=g.id, accion='requerimiento') }}">{{ csrf() }}
+          <button class="boton" type="submit"><svg class="icono"><use href="#i-correo"/></svg>Registrar requerimiento {{ g.requerimientos + 1 }}</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('pagos.cobroAccion', id_=g.id, accion='avanzar') }}">{{ csrf() }}
+          <h3>Traslado a Cartera</h3>
+          <div class="chips" style="margin-bottom:.8rem"><span class="chip">Requerimientos: {{ g.requerimientos }} de 2</span><span class="chip">Días en cobro: {{ g.diasEnCobro() }} de 180</span></div>
+          <label class="casilla pequeno"><input type="checkbox" name="insolvente" value="1" {% if g.entidadInsolvente %}checked{% endif %}> La entidad es insolvente o está en liquidación</label>
+          <div class="pie-formulario"><button class="boton secundario" type="submit">Trasladar a Cartera</button></div>
+        </form>
+      {% elif g.etapa.value == 'CARTERA' %}
+        <form method="post" action="{{ url_for('pagos.cobroAccion', id_=g.id, accion='avanzar') }}">{{ csrf() }}
+          <div class="campo"><label for="motivo">Motivo del traslado a Jurídica</label>
+            <textarea id="motivo" name="motivo" required minlength="5"></textarea></div>
+          <div class="pie-formulario"><button class="boton secundario" type="submit">Trasladar a Jurídica</button></div>
+        </form>
+      {% elif g.etapa.value == 'JURIDICO' %}
+        <form method="post" action="{{ url_for('pagos.cobroAccion', id_=g.id, accion='baja') }}"
+              data-confirmar="¿Dar de baja la acreencia? Las incapacidades quedarán dadas de baja y no se puede deshacer.">{{ csrf() }}
+          <h3>Dar de baja la acreencia</h3>
+          <div class="campo"><label for="motivoBaja">Decisión de Jurídica</label>
+            <textarea id="motivoBaja" name="motivo" required minlength="5"></textarea></div>
+          <div class="pie-formulario"><button class="boton peligro" type="submit">Dar de baja</button></div>
+        </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-archivo"/></svg>Incapacidades en cobro</h2>
+      <div class="tabla-envoltura"><table>
+        <thead><tr><th>Consecutivo</th><th>Colaborador</th><th>Pago esperado</th><th>Estado</th><th class="num">Saldo</th></tr></thead>
+        <tbody>{% for i in g.incapacidades %}
+          <tr><td><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a></td>
+            <td>{{ i.colaborador.nombres }}</td><td class="tab">{{ i.fechaPagoEsperada|fecha }}</td>
+            <td>{{ estado(i.estado) }}</td><td class="num">{{ i.saldoPendiente()|pesos }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div>
+    {% if g.abierta %}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-mas"/></svg>Registrar actuación</h2>
+      <form method="post" action="{{ url_for('pagos.cobroAccion', id_=g.id, accion='actuacion') }}">{{ csrf() }}
+        <div class="campo"><label for="descripcion">Qué se hizo</label>
+          <textarea id="descripcion" name="descripcion" required minlength="5" placeholder="Llamada, acuerdo, derecho de petición, tutela…"></textarea></div>
+        <div class="pie-formulario"><button class="boton secundario" type="submit">Registrar actuación</button></div>
+      </form>
+    </section>
+    {% endif %}
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-reloj"/></svg>Actuaciones</h2>
+      <ul class="lista-simple historial">
+        {% for fecha, autor, texto in g.listaActuaciones() %}<li><time>{{ fecha }} · {{ autor }}</time>{{ texto }}</li>{% else %}<li class="suave">Sin actuaciones.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

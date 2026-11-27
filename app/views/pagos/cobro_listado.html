@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, estado %}
+{% block titulo %}Gestión de cobro{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Gestión de cobro</h1>
+  </div>
+</div>
+
+{% if vencidasSinGestion %}
+<section class="bloque siguiente">
+  <h2><svg class="icono"><use href="#i-aviso"/></svg>Pagos vencidos sin cobro iniciado</h2>
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th>Incapacidades</th><th class="num">Saldo vencido</th><th></th></tr></thead>
+    <tbody>{% for entidad, lista in vencidasSinGestion.items() %}
+      <tr><td>{{ entidad.nombre }}</td>
+        <td>{% for i in lista %}<a href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td class="num">{% set total = namespace(v=0) %}{% for i in lista %}{% set total.v = total.v + i.saldoPendiente() %}{% endfor %}{{ total.v|pesos }}</td>
+        <td><form method="post" action="{{ url_for('pagos.iniciarCobro') }}">{{ csrf() }}
+          <input type="hidden" name="entidad_id" value="{{ entidad.id }}">
+          <button class="boton pequeno" type="submit">Iniciar cobro</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="bloque">
+  <h2><svg class="icono"><use href="#i-cobro"/></svg>Gestiones abiertas</h2>
+  {% if abiertas %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th>Etapa</th><th>Inicio</th><th class="num">Días en cobro</th><th class="num">Incapacidades</th><th class="num">Saldo</th></tr></thead>
+    <tbody>{% for g in abiertas %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('pagos.cobroDetalle', id_=g.id) }}">{{ g.entidad.nombre }}</a></td>
+        <td>{{ estado(g.etapa) }}</td><td class="tab">{{ g.fechaInicio|fecha }}</td>
+        <td class="num">{{ g.diasEnCobro() }}</td><td class="num">{{ g.incapacidades|length }}</td><td class="num">{{ g.saldo|pesos }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">No hay gestiones de cobro abiertas.</p>{% endif %}
+</section>
+
+{% if cerradas %}
+<section class="bloque">
+  <h2>Gestiones cerradas</h2>
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th>Resultado</th><th>Inicio</th><th>Cierre</th></tr></thead>
+    <tbody>{% for g in cerradas %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('pagos.cobroDetalle', id_=g.id) }}">{{ g.entidad.nombre }}</a></td>
+        <td>{{ estado(g.etapa) }}</td><td class="tab">{{ g.fechaInicio|fecha }}</td><td class="tab">{{ g.fechaCierre|fecha }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{# Piezas reutilizables de las vistas #}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro estado(e) %}<span class="estado estado-{{ e.value }}">{{ e.etiqueta }}</span>{% endmacro %}
+
+{# Riel de estados de una incapacidad: el camino principal de ST-01 y su desvío, si lo hay #}
+{% macro riel(inc) %}
+  {% set camino = ['RECIBIDA', 'VERIFICADA', 'TRANSCRITA', 'COBRADA', 'PAGADA', 'CERRADA'] %}
+  {% set nombres = {'RECIBIDA': 'Recibida', 'VERIFICADA': 'Verificada', 'TRANSCRITA': 'Transcrita',
+                    'COBRADA': 'Cobrada', 'PAGADA': 'Pagada', 'CERRADA': 'Cerrada'} %}
+  {% set desvios = {'DOC_INCOMPLETA': 'RECIBIDA', 'RECHAZADA': 'TRANSCRITA', 'DADA_DE_BAJA': 'COBRADA'} %}
+  {% set actual = desvios.get(inc.estado.value, inc.estado.value) %}
+  {% set posicion = camino.index(actual) %}
+  <ol class="riel" aria-label="Estado de la incapacidad: {{ inc.estado.etiqueta }}">
+    {% for paso in camino %}
+      {% set clase = 'hecho' if loop.index0 < posicion or (loop.index0 == posicion and paso == 'CERRADA') else ('actual' if loop.index0 == posicion else '') %}
+      <li class="{{ clase }}" {% if loop.index0 == posicion %}aria-current="step"{% endif %}>
+        {% if loop.index0 > 0 and loop.index0 <= posicion %}<span class="tramo-hecho" aria-hidden="true"></span>{% endif %}
+        <span class="punto" aria-hidden="true"></span>
+        <span class="nombre">{{ nombres[paso] }}</span>
+        {% if loop.index0 == posicion and inc.estado.value in desvios %}
+          <span class="desvio {{ 'grave' if inc.estado.value == 'DADA_DE_BAJA' }}">{{ inc.estado.etiqueta }}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+{% endmacro %}
+
+{% macro plazo(fecha, hoy) %}
+  {% if not fecha %}<span class="suave">—</span>
+  {% elif fecha < hoy %}<span class="vencido">{{ fecha|fecha }} · vencido</span>
+  {% elif (fecha - hoy).days <= 15 %}<span class="proximo">{{ fecha|fecha }} · {{ (fecha - hoy).days }} días</span>
+  {% else %}{{ fecha|fecha }}{% endif %}
+{% endmacro %}
+
+{% macro filaSoporte(tipos, seleccionado='') %}
+  <div class="fila-soporte">
+    <select name="soporte_tipo" aria-label="Tipo de documento">
+      {% for clave, texto in tipos.items() if clave != 'EVIDENCIA_RADICACION' %}
+        <option value="{{ clave }}" {% if clave == seleccionado %}selected{% endif %}>{{ texto }}</option>
+      {% endfor %}
+    </select>
+    <input type="file" name="soporte_archivo" accept=".pdf,.png,.jpg,.jpeg" aria-label="Archivo">
+    <button type="button" class="boton-texto" data-quitar-fila>Quitar</button>
+  </div>
+{% endmacro %}

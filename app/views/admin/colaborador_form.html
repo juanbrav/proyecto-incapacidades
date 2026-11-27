@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}{{ 'Editar colaborador' if colaborador else 'Agregar colaborador' }}{% endblock %}
+{% block contenido %}
+{% set f = formulario if formulario else {} %}
+{% set c = colaborador %}
+<div class="encabezado">
+  <div><div class="miga"><a href="{{ url_for('admin.colaboradores') }}">Colaboradores</a></div>
+    <h1>{{ c.nombres if c else 'Agregar colaborador' }}</h1></div>
+</div>
+<form method="post" class="bloque" style="max-width:760px">
+  {{ csrf() }}
+  <div class="campos">
+    <div class="campo"><label for="documento">Documento</label>
+      <input type="text" inputmode="numeric" id="documento" name="documento" required value="{{ f.documento or (c.documento if c else '') }}"></div>
+    <div class="campo"><label for="nombres">Nombres y apellidos</label>
+      <input type="text" id="nombres" name="nombres" required value="{{ f.nombres or (c.nombres if c else '') }}"></div>
+    <div class="campo"><label for="cargo">Cargo</label>
+      <input type="text" id="cargo" name="cargo" value="{{ f.cargo or (c.cargo if c else '') }}"></div>
+    <div class="campo"><label for="ibc">IBC (ingreso base de cotización)</label>
+      <input type="text" inputmode="numeric" id="ibc" name="ibc" required value="{{ f.ibc or (c.ibc if c else '') }}"></div>
+    <div class="campo"><label for="correo">Correo</label>
+      <input type="email" id="correo" name="correo" value="{{ f.correo or (c.correo if c else '') }}"></div>
+    <div></div>
+    <div class="campo"><label for="eps_id">EPS</label>
+      <select id="eps_id" name="eps_id" required><option value="">Seleccione…</option>
+        {% set actual = f.eps_id or (c.eps_id if c else '') %}
+        {% for e in eps %}<option value="{{ e.id }}" {% if actual|string == e.id|string %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="arl_id">ARL</label>
+      <select id="arl_id" name="arl_id" required><option value="">Seleccione…</option>
+        {% set actual = f.arl_id or (c.arl_id if c else '') %}
+        {% for e in arl %}<option value="{{ e.id }}" {% if actual|string == e.id|string %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <div class="pie-formulario"><button class="boton" type="submit">Guardar colaborador</button>
+    <a href="{{ url_for('admin.colaboradores') }}">Cancelar</a></div>
+</form>
+{% endblock %}

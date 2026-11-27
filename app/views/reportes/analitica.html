@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Analítica{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Analítica</h1>
+  </div>
+</div>
+
+<section class="bloque">
+  <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-cobro"/></svg>Prioridad de cobro por entidad</h2></div>
+  {% if prioridad %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th class="num">Incapacidades vencidas</th><th class="num">Mora promedio</th><th class="num">Saldo vencido</th><th>Prioridad</th></tr></thead>
+    <tbody>{% for f in prioridad %}
+      <tr><td>{{ f.entidad.nombre }}</td><td class="num">{{ f.cantidad }}</td><td class="num">{{ f.moraPromedio }} días</td>
+        <td class="num">{{ f.saldo|pesos }}</td>
+        <td><div style="display:flex;gap:.6rem;align-items:center">
+          <div class="barra {{ 'roja' if f.nivel == 'Alta' else ('ambar' if f.nivel == 'Media' else '') }}" style="flex:1"><span style="width:{{ f.puntaje }}%"></span></div>
+          <strong class="num">{{ f.puntaje }}</strong> <span class="pequeno">{{ f.nivel }}</span></div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">Ninguna entidad tiene pagos vencidos.</p>{% endif %}
+</section>
+
+<section class="bloque">
+  <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-analitica"/></svg>Probabilidad de rechazo por entidad</h2>
+    <span class="suave pequeno">Tasa general: {{ (tasaGeneral * 100)|round|int }} %</span></div>
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th class="num">Respuestas</th><th class="num">Rechazos</th><th>Probabilidad estimada</th></tr></thead>
+    <tbody>{% for f in rechazo %}
+      <tr><td>{{ f.entidad.nombre }}</td><td class="num">{{ f.transcripciones }}</td><td class="num">{{ f.rechazos }}</td>
+        <td><div style="display:flex;gap:.6rem;align-items:center">
+          <div class="barra {{ 'roja' if f.probabilidad >= 0.4 else ('ambar' if f.probabilidad >= 0.2 else '') }}" style="flex:1"><span style="width:{{ (f.probabilidad * 100)|round|int }}%"></span></div>
+          <strong class="num">{{ (f.probabilidad * 100)|round|int }} %</strong></div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

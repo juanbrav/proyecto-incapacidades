@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}Alertas{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Alertas</h1></div>
+  <div class="acciones">
+    <form method="post" action="{{ url_for('reportes.revisarAlertas') }}">{{ csrf() }}
+      <button class="boton" type="submit"><svg class="icono"><use href="#i-reloj"/></svg>Revisar plazos ahora</button></form>
+    {% if verTodas %}<a class="boton secundario" href="{{ url_for('reportes.alertas') }}">Solo pendientes</a>
+    {% else %}<a class="boton secundario" href="{{ url_for('reportes.alertas', todas=1) }}">Incluir atendidas</a>{% endif %}
+  </div>
+</div>
+<section class="bloque">
+  {% for a in alertas %}
+  <div class="alerta-item {{ 'urgente' if a.urgente and not a.atendida }} {{ 'atendida' if a.atendida }}">
+    <span class="marcador"><svg class="icono"><use href="#i-{{ 'ok' if a.atendida else ('error' if a.urgente else 'aviso') }}"/></svg></span>
+    <div>
+      <span class="tipo">{{ a.tipoTexto }}</span>
+      <span class="suave pequeno">· {{ a.fecha|fecha }} · {{ a.destinatarioRol|replace('_', ' ')|lower }}{% if a.atendida %} · atendida{% endif %}</span>
+      <p>{{ a.mensaje }}</p>
+    </div>
+    <div class="acciones">
+      {% if a.incapacidad %}<a class="boton secundario pequeno" href="{{ url_for('incapacidades.detalle', id_=a.incapacidad_id) }}">{{ a.incapacidad.consecutivo }}</a>{% endif %}
+      {% if not a.atendida %}
+      <form method="post" action="{{ url_for('reportes.atenderAlerta', id_=a.id) }}">{{ csrf() }}
+        <button class="boton pequeno" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Atendida</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="vacio">Sin alertas {{ '' if verTodas else 'pendientes' }}.</p>
+  {% endfor %}
+</section>
+{% endblock %}

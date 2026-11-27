@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}Parámetros{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Parámetros del procedimiento</h1></div>
+</div>
+
+<section class="bloque" id="entidades">
+  <h2><svg class="icono"><use href="#i-calendario"/></svg>Entidades y plazos de transcripción</h2>
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Entidad</th><th>NIT</th><th>Canal</th><th>Plazos</th><th>Estado</th></tr></thead>
+    <tbody>{% for e in entidades %}
+      <tr>
+        <td><strong>{{ e.nombre }}</strong><br><span class="suave pequeno">{{ e.tipo }}</span></td>
+        <td class="num">{{ e.nit }}</td>
+        <td>{{ CANALES[e.canalTranscripcion] }}</td>
+        <td>{% for p in e.plazos|sort(attribute='tipoIncapacidad') %}
+          <div class="pequeno" style="display:flex;gap:.5rem;align-items:center">
+            <span>{{ 'General' if p.tipoIncapacidad == 'GENERAL' else TIPOS_EVENTO[p.tipoIncapacidad] }}: {{ p.descripcion }}</span>
+            {% if p.tipoIncapacidad != 'GENERAL' %}
+            <form method="post" action="{{ url_for('admin.plazoEliminar', id_=p.id) }}">{{ csrf() }}
+              <button class="boton-texto pequeno" type="submit" aria-label="Quitar plazo de {{ TIPOS_EVENTO[p.tipoIncapacidad] }}">quitar</button></form>
+            {% endif %}
+          </div>{% endfor %}</td>
+        <td>{{ 'Activa' if e.activa else 'Inactiva' }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+
+  <div class="columnas-iguales" style="margin-top:1.25rem">
+    <form method="post" action="{{ url_for('admin.plazoAgregar') }}" class="nota">
+      {{ csrf() }}
+      <h3 style="margin-bottom:.75rem">Agregar o cambiar un plazo</h3>
+      <div class="campos">
+        <div class="campo"><label for="p_entidad">Entidad</label>
+          <select id="p_entidad" name="entidad_id">{% for e in entidades %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="p_tipo">Aplica a</label>
+          <select id="p_tipo" name="tipoIncapacidad"><option value="GENERAL">Todos los eventos</option>
+            {% for k, v in TIPOS_EVENTO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="p_valor">Plazo</label><input type="number" id="p_valor" name="valor" min="1" required></div>
+        <div class="campo"><label for="p_unidad">Unidad</label>
+          <select id="p_unidad" name="unidad">{% for k, v in unidades.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="campo ancho"><label for="p_ref">Se cuenta desde</label>
+          <select id="p_ref" name="fechaReferencia"><option value="INICIO">El inicio de la incapacidad</option><option value="NACIMIENTO">El nacimiento (licencias)</option></select></div>
+      </div>
+      <div class="pie-formulario"><button class="boton" type="submit">Guardar plazo</button></div>
+    </form>
+
+    <div class="nota">
+      <h3 style="margin-bottom:.75rem">Editar o agregar una entidad</h3>
+      <details>
+        <summary>Agregar entidad</summary>
+        <form method="post" action="{{ url_for('admin.entidadGuardar') }}" style="margin-top:.75rem">
+          {{ csrf() }}
+          <div class="campos">
+            <div class="campo"><label for="n_nombre">Nombre</label><input type="text" id="n_nombre" name="nombre" required></div>
+            <div class="campo"><label for="n_nit">NIT</label><input type="text" id="n_nit" name="nit" required></div>
+            <div class="campo"><label for="n_tipo">Tipo</label><select id="n_tipo" name="tipo"><option>EPS</option><option>ARL</option></select></div>
+            <div class="campo"><label for="n_canal">Canal</label>
+              <select id="n_canal" name="canalTranscripcion">{% for k, v in CANALES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          </div>
+          <div class="pie-formulario"><button class="boton" type="submit">Agregar entidad</button></div>
+        </form>
+      </details>
+      {% for e in entidades %}
+      <details>
+        <summary>{{ e.nombre }}</summary>
+        <form method="post" action="{{ url_for('admin.entidadGuardar', id_=e.id) }}" style="margin-top:.75rem">
+          {{ csrf() }}
+          <div class="campos">
+            <div class="campo"><label for="e{{ e.id }}_nombre">Nombre</label><input type="text" id="e{{ e.id }}_nombre" name="nombre" value="{{ e.nombre }}" required></div>
+            <div class="campo"><label for="e{{ e.id }}_nit">NIT</label><input type="text" id="e{{ e.id }}_nit" name="nit" value="{{ e.nit }}" required></div>
+            <div class="campo"><label for="e{{ e.id }}_canal">Canal</label>
+              <select id="e{{ e.id }}_canal" name="canalTranscripcion">{% for k, v in CANALES.items() %}<option value="{{ k }}" {% if e.canalTranscripcion == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+            <div class="campo"><label for="e{{ e.id }}_activa">Estado</label>
+              <select id="e{{ e.id }}_activa" name="activa"><option value="1" {% if e.activa %}selected{% endif %}>Activa</option><option value="0" {% if not e.activa %}selected{% endif %}>Inactiva</option></select></div>
+          </div>
+          <div class="pie-formulario"><button class="boton secundario" type="submit">Guardar {{ e.nombre }}</button></div>
+        </form>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<div class="columnas-iguales">
+  <section class="bloque" id="requisitos">
+    <h2><svg class="icono"><use href="#i-carpeta"/></svg>Documentos exigidos por tipo de evento</h2>
+    {% for tipo, nombre in TIPOS_EVENTO.items() %}
+    <h3 style="margin:1rem 0 .35rem">{{ nombre }}</h3>
+    <ul class="lista-simple">
+      {% for r in requisitos if r.tipoEvento == tipo %}
+      <li><span>{{ TIPOS_DOCUMENTO[r.documento] }}{% if r.documento == 'EPICRISIS' and tipo == 'ENFERMEDAD_GENERAL' %} <span class="suave pequeno">(solo si supera 2 días)</span>{% endif %}</span>
+        <form method="post" action="{{ url_for('admin.requisitoEliminar', id_=r.id) }}">{{ csrf() }}<button class="boton-texto pequeno" type="submit">quitar</button></form></li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+    <form method="post" action="{{ url_for('admin.requisitoAgregar') }}" class="nota" style="margin-top:1rem">
+      {{ csrf() }}
+      <div class="campos">
+        <div class="campo"><label for="r_tipo">Tipo de evento</label>
+          <select id="r_tipo" name="tipoEvento">{% for k, v in TIPOS_EVENTO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="r_doc">Documento</label>
+          <select id="r_doc" name="documento">{% for k, v in TIPOS_DOCUMENTO.items() if k not in ('EVIDENCIA_RADICACION', 'OTRO') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="pie-formulario"><button class="boton" type="submit">Agregar requisito</button></div>
+    </form>
+  </section>
+
+  <section class="bloque" id="reglas">
+    <h2><svg class="icono"><use href="#i-dinero"/></svg>Tramos de reconocimiento económico</h2>
+    {% for clase, nombre in [('COMUN', 'Origen común'), ('LABORAL', 'Origen laboral'), ('LICENCIA', 'Licencias')] %}
+    <h3 style="margin:1rem 0 .5rem">{{ nombre }}</h3>
+    <div class="encabezado-regla"><span>Desde el día</span><span>Hasta el día</span><span>Porcentaje</span><span>Paga</span></div>
+    {% for r in reglas if r.tipoIncapacidad == clase %}
+    <form method="post" action="{{ url_for('admin.reglaGuardar', id_=r.id) }}" class="fila-regla">
+      {{ csrf() }}
+      <input type="number" name="diaDesde" value="{{ r.diaDesde }}" min="1" aria-label="Desde el día">
+      <input type="number" name="diaHasta" value="{{ r.diaHasta if r.diaHasta is not none else '' }}" min="1" placeholder="en adelante" aria-label="Hasta el día">
+      <input type="number" name="porcentaje" value="{{ r.porcentaje }}" min="0" max="100" aria-label="Porcentaje del IBC">
+      <select name="pagador" aria-label="Quién paga">{% for k, v in pagadores.items() %}<option value="{{ k }}" {% if r.pagador == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+      <button class="boton secundario pequeno" type="submit">Guardar</button>
+    </form>
+    {% endfor %}
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

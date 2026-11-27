@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, estado %}
+{% block titulo %}Aceptaciones y pagos{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Aceptaciones y pagos</h1>
+  </div>
+  {% if current_user.tienePermiso('pagos') %}
+  <div class="acciones"><a class="boton secundario" href="{{ url_for('pagos.solicitudSemanal') }}"><svg class="icono"><use href="#i-descargar"/></svg>Solicitud de pago semanal</a></div>
+  {% endif %}
+</div>
+
+<section class="bloque">
+  <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-reloj"/></svg>Esperando respuesta de la entidad</h2><span class="contador-suave">{{ transcritas|length }}</span></div>
+  {% if transcritas %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Consecutivo</th><th>Colaborador</th><th>Entidad</th><th>Radicada</th><th class="num">A cobrar</th><th></th></tr></thead>
+    <tbody>{% for i in transcritas %}{% set t = i.transcripcionVigente() %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a></td>
+        <td>{{ i.colaborador.nombres }}</td><td>{{ i.entidad.nombre }}</td>
+        <td class="tab">{{ t.fecha|fecha }}<br><span class="suave pequeno">hace {{ (hoy - t.fecha).days }} días · {{ t.radicado }}</span></td>
+        <td class="num">{{ i.valorEntidad()|pesos }}</td>
+        <td class="num"><a class="boton secundario pequeno" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">Responder</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">No hay incapacidades esperando respuesta.</p>{% endif %}
+</section>
+
+<section class="bloque">
+  <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-aviso"/></svg>Pago vencido</h2><span class="contador-suave">{{ vencidas|length }}</span></div>
+  {% if vencidas %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Consecutivo</th><th>Colaborador</th><th>Entidad</th><th>Pago esperado</th><th>Cobro</th><th class="num">Saldo</th></tr></thead>
+    <tbody>{% for i in vencidas %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a></td>
+        <td>{{ i.colaborador.nombres }}</td><td>{{ i.entidad.nombre }}</td>
+        <td><span class="vencido">{{ i.fechaPagoEsperada|fecha }}</span><br><span class="suave pequeno">hace {{ (hoy - i.fechaPagoEsperada).days }} días</span></td>
+        <td>{% if i.gestionCobro and i.gestionCobro.abierta %}{{ estado(i.gestionCobro.etapa) }}{% else %}<span class="suave">Sin iniciar</span>{% endif %}</td>
+        <td class="num">{{ i.saldoPendiente()|pesos }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">Ninguna entidad está atrasada en sus pagos.</p>{% endif %}
+</section>
+
+<section class="bloque">
+  <div class="bloque-titulo"><h2><svg class="icono"><use href="#i-calendario"/></svg>Pago dentro del plazo</h2><span class="contador-suave">{{ alDia|length }}</span></div>
+  {% if alDia %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Consecutivo</th><th>Colaborador</th><th>Entidad</th><th>Pago esperado</th><th class="num">Saldo</th></tr></thead>
+    <tbody>{% for i in alDia %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a></td>
+        <td>{{ i.colaborador.nombres }}</td><td>{{ i.entidad.nombre }}</td>
+        <td>{{ i.fechaPagoEsperada|fecha }}<br><span class="suave pequeno">en {{ (i.fechaPagoEsperada - hoy).days }} días</span></td>
+        <td class="num">{{ i.saldoPendiente()|pesos }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">No hay pagos por recibir dentro del plazo.</p>{% endif %}
+</section>
+
+<section class="bloque">
+  <h2><svg class="icono"><use href="#i-pago"/></svg>Últimos pagos registrados</h2>
+  {% if pagos %}
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Fecha</th><th>Referencia</th><th>Entidad</th><th>Incapacidades</th><th>Conciliado</th><th class="num">Valor</th></tr></thead>
+    <tbody>{% for p in pagos %}
+      <tr><td class="tab">{{ p.fecha|fecha }}</td><td>{{ p.referencia }}</td><td>{{ p.entidad.nombre }}</td>
+        <td>{% for i in p.incapacidades %}<a href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td>{{ 'Sí' if p.conciliado else 'No' }}</td><td class="num">{{ p.valor|pesos }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">Todavía no hay pagos registrados.</p>{% endif %}
+</section>
+{% endblock %}

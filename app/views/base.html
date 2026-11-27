@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block titulo %}SGI{% endblock %} · SGI</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/icono.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sgi.css') }}">
+</head>
+<body>
+{% include "iconos.html" %}
+{% set p = request.endpoint or '' %}
+{% macro opcion(endpoint, texto, icono, activo, extra='') %}
+  <li><a href="{{ url_for(endpoint) }}" {% if activo %}aria-current="page"{% endif %}>
+    <svg class="icono"><use href="#i-{{ icono }}"/></svg><span>{{ texto }}</span>{{ extra|safe }}</a></li>
+{% endmacro %}
+<div class="app">
+  <aside class="lateral" id="lateral">
+    <a class="marca" href="{{ url_for('auth.inicio') }}">
+      <span class="marca-logo"><svg><use href="#i-logo"/></svg></span>
+      <span><strong>SGI</strong><span class="marca-sub">Gestión de incapacidades</span></span>
+    </a>
+    <button class="boton-icono menu-movil" type="button" aria-controls="lateral" aria-expanded="false" id="botonMenu" aria-label="Menú">
+      <svg class="icono"><use href="#i-menu"/></svg></button>
+    <nav aria-label="Menú principal">
+      <ul class="menu">
+        {% if current_user.tienePermiso('incapacidades') or current_user.tienePermiso('reportes') %}
+          {{ opcion('reportes.panel', 'Panel', 'panel', p == 'reportes.panel') }}
+        {% endif %}
+        <li class="menu-grupo">Trámite</li>
+        {% set soloPropias = current_user.tienePermiso('mis_incapacidades') and not current_user.tienePermiso('incapacidades') %}
+        {{ opcion('incapacidades.listado', 'Mis incapacidades' if soloPropias else 'Incapacidades', 'archivo',
+                  p in ('incapacidades.listado', 'incapacidades.detalle') or p.startswith('transcripcion.')) }}
+        {% if current_user.tienePermiso('incapacidades') %}
+          {{ opcion('incapacidades.nueva', 'Registrar incapacidad', 'nuevo', p == 'incapacidades.nueva') }}
+        {% endif %}
+        {% if current_user.tienePermiso('pagos') %}
+          {{ opcion('pagos.bandeja', 'Aceptaciones y pagos', 'pago', p == 'pagos.bandeja') }}
+        {% endif %}
+        {% if current_user.tienePermiso('cobro') %}
+          {{ opcion('pagos.cobroListado', 'Gestión de cobro', 'cobro', p.startswith('pagos.cobro')) }}
+        {% endif %}
+        {% if current_user.tienePermiso('conciliar') or current_user.tienePermiso('revisar_conciliacion') %}
+          {{ opcion('conciliacion.listado', 'Conciliación', 'conciliar', p.startswith('conciliacion.')) }}
+        {% endif %}
+        {% if current_user.tienePermiso('alertas') or current_user.tienePermiso('reportes') or current_user.tienePermiso('analitica') %}
+          <li class="menu-grupo">Seguimiento</li>
+        {% endif %}
+        {% if current_user.tienePermiso('alertas') %}
+          {{ opcion('reportes.alertas', 'Alertas', 'alerta', p == 'reportes.alertas',
+                    ('<span class="contador">' ~ totalAlertas ~ '</span>') if totalAlertas else '') }}
+          {{ opcion('reportes.correos', 'Correos enviados', 'correo', p == 'reportes.correos') }}
+        {% endif %}
+        {% if current_user.tienePermiso('reportes') %}
+          {{ opcion('reportes.reportes', 'Reportes', 'reporte', p == 'reportes.reportes') }}
+        {% endif %}
+        {% if current_user.tienePermiso('analitica') %}
+          {{ opcion('reportes.analitica', 'Analítica', 'analitica', p == 'reportes.analitica') }}
+        {% endif %}
+        {% if current_user.tienePermiso('admin') %}
+          <li class="menu-grupo">Administración</li>
+          {{ opcion('admin.usuarios', 'Usuarios', 'usuarios', p.startswith('admin.usuario')) }}
+          {{ opcion('admin.colaboradores', 'Colaboradores', 'colaborador', p.startswith('admin.colaborador')) }}
+          {{ opcion('admin.parametros', 'Parámetros', 'parametros', p == 'admin.parametros') }}
+        {% endif %}
+      </ul>
+    </nav>
+  </aside>
+
+  <main class="principal" id="contenido">
+    <header class="barra-superior">
+      {% set dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] %}
+      <span class="fecha"><svg class="icono"><use href="#i-calendario"/></svg>{{ dias[hoy.weekday()]|capitalize }}, {{ hoy|fecha }}</span>
+      <div class="usuario-chip">
+        <span class="avatar" aria-hidden="true">{{ current_user.nombreVisible[:1]|upper }}</span>
+        <span class="nombre"><strong>{{ current_user.nombreVisible }}</strong><span>{{ current_user.rol.descripcion }}</span></span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="boton-icono" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión"><svg class="icono"><use href="#i-salir"/></svg></button>
+        </form>
+      </div>
+    </header>
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% if mensajes %}
+      <div class="mensajes" role="status">
+        {% for categoria, mensaje in mensajes %}
+        <div class="mensaje {{ categoria }}"><svg class="icono"><use href="#i-{{ {'ok': 'ok', 'aviso': 'aviso', 'error': 'error'}.get(categoria, 'aviso') }}"/></svg><span>{{ mensaje }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    <div class="animar">{% block contenido %}{% endblock %}</div>
+  </main>
+</div>
+{% include "ayudas.html" %}
+<script src="{{ url_for('static', filename='js/sgi.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

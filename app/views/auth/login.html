@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Iniciar sesión · SGI</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/icono.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sgi.css') }}">
+</head>
+<body>
+{% include "iconos.html" %}
+<div class="ingreso">
+  <section class="ingreso-lado">
+    <div class="marca">
+      <span class="marca-logo"><svg><use href="#i-logo"/></svg></span>
+      <span><strong>SGI</strong><span class="marca-sub">Sistema de Gestión de Incapacidades</span></span>
+    </div>
+    <h2>Cada incapacidad, desde que llega hasta que se paga.</h2>
+    <ol class="ingreso-recorrido" aria-label="Estados de una incapacidad">
+      <li>Recibida</li><li>Verificada</li><li>Transcrita</li><li>Cobrada</li><li>Pagada</li><li>Cerrada</li>
+    </ol>
+  </section>
+  <section class="ingreso-forma">
+    <div class="caja">
+      <h1>Iniciar sesión</h1>
+      {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% if mensajes %}<div class="mensajes" role="alert">
+          {% for categoria, mensaje in mensajes %}
+          <div class="mensaje {{ categoria }}"><svg class="icono"><use href="#i-{{ {'ok': 'ok', 'aviso': 'aviso', 'error': 'error'}.get(categoria, 'aviso') }}"/></svg><span>{{ mensaje }}</span></div>
+          {% endfor %}
+        </div>{% endif %}
+      {% endwith %}
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="campo" style="margin-bottom:1.1rem">
+          <label for="usuario">Usuario</label>
+          <input type="text" id="usuario" name="usuario" autocomplete="username" required autofocus
+                 value="{{ request.form.usuario or '' }}">
+        </div>
+        <div class="campo">
+          <label for="clave">Contraseña</label>
+          <input type="password" id="clave" name="clave" autocomplete="current-password" required>
+        </div>
+        <div class="pie-formulario"><button class="boton" type="submit">Ingresar<svg class="icono"><use href="#i-flecha"/></svg></button></div>
+      </form>
+      {% if config.MODO_DEMO %}
+      <details class="demo">
+        <summary>Usuarios de prueba</summary>
+        <table>
+          <tr><td><code>coordinador</code></td><td>Coordinador</td></tr>
+          <tr><td><code>auxiliar</code></td><td>Auxiliar de Administración de Personal</td></tr>
+          <tr><td><code>cartera</code></td><td>Cartera / Jurídica</td></tr>
+          <tr><td><code>contabilidad</code></td><td>Contabilidad</td></tr>
+          <tr><td><code>colaborador</code></td><td>Colaborador</td></tr>
+        </table>
+        <p class="suave" style="margin:.6rem 0 0">Contraseña: <code>Sgi2026*</code></p>
+      </details>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% include "ayudas.html" %}
+<script src="{{ url_for('static', filename='js/sgi.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Correos enviados{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Correos enviados</h1>
+  </div>
+</div>
+<section class="bloque">
+  {% for c in correos %}
+  <article class="correo">
+    <strong>{{ c.asunto }}</strong>
+    <div class="suave pequeno">{{ c.fecha }} · para {{ c.para }}{% if c.enviado %} · enviado{% elif c.error %} · <span class="vencido">no se pudo enviar</span>{% endif %}</div>
+    <pre>{{ c.cuerpo }}</pre>
+  </article>
+  {% else %}
+  <p class="vacio">Todavía no se han enviado correos.</p>
+  {% endfor %}
+</section>
+{% endblock %}

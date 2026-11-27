@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Reportes</h1>
+  </div>
+</div>
+<form class="bloque" method="get" action="{{ url_for('reportes.generarReporte') }}" style="max-width:720px">
+  <div class="campos">
+    <div class="campo ancho">
+      <span class="etiqueta">Reporte</span>
+      {% for clave, texto in reportes.items() %}
+      <label class="casilla"><input type="radio" name="tipo" value="{{ clave }}" {% if loop.first %}checked{% endif %}> {{ texto }}</label>
+      {% endfor %}
+    </div>
+    <div class="campo"><label for="periodo">Periodo</label>
+      <input type="month" id="periodo" name="periodo" value="{{ periodo }}"></div>
+    <div class="campo"><label for="formato">Formato</label>
+      <select id="formato" name="formato"><option value="pdf">PDF</option><option value="xlsx">Excel</option></select></div>
+  </div>
+  <div class="pie-formulario"><button class="boton" type="submit"><svg class="icono"><use href="#i-descargar"/></svg>Descargar reporte</button></div>
+</form>
+{% endblock %}

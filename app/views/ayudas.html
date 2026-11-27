@@ -1,0 +1,140 @@
+{# Menú de ayudas: botón fijo en la esquina y panel lateral con preguntas frecuentes #}
+{% set e = request.endpoint or '' %}
+{% if e == 'incapacidades.nueva' %}{% set contexto = 'registro' %}
+{% elif e.startswith('incapacidades.') %}{% set contexto = 'incapacidades' %}
+{% elif e.startswith('transcripcion.') %}{% set contexto = 'transcripcion' %}
+{% elif e.startswith('pagos.cobro') or e.startswith('pagos.iniciarCobro') %}{% set contexto = 'cobro' %}
+{% elif e.startswith('pagos.') %}{% set contexto = 'pagos' %}
+{% elif e.startswith('conciliacion.') %}{% set contexto = 'conciliacion' %}
+{% elif e in ('reportes.alertas', 'reportes.correos') %}{% set contexto = 'alertas' %}
+{% elif e in ('reportes.reportes', 'reportes.analitica') %}{% set contexto = 'reportes' %}
+{% elif e.startswith('admin.') %}{% set contexto = 'admin' %}
+{% elif e == 'auth.login' %}{% set contexto = 'cuenta' %}
+{% else %}{% set contexto = 'panel' %}{% endif %}
+
+{% set preguntas = [
+  ('Primeros pasos', 'panel', '¿Qué hace el SGI?',
+   '<p>Lleva el control de cada incapacidad desde que el colaborador la entrega hasta que la EPS o la ARL la paga: documentos, plazos de transcripción, valor a reconocer, cobro, conciliación y cierre del expediente.</p>'),
+  ('Primeros pasos', 'panel incapacidades', '¿Qué significa cada estado?',
+   '<ul><li><b>Recibida:</b> registrada, en verificación.</li><li><b>Documentación incompleta:</b> falta al menos un soporte.</li><li><b>Verificada:</b> lista para radicar ante la entidad.</li><li><b>Transcrita:</b> radicada, esperando respuesta.</li><li><b>Rechazada:</b> la entidad la devolvió con una causal.</li><li><b>Cobrada:</b> aceptada, esperando el pago.</li><li><b>Pagada:</b> la entidad pagó el valor completo.</li><li><b>Cerrada:</b> conciliada; expediente cerrado.</li><li><b>Dada de baja:</b> la deuda no se pudo recuperar.</li></ul>'),
+  ('Primeros pasos', 'panel cuenta', '¿Por qué no veo algunas opciones del menú?',
+   '<p>Cada rol ve solo sus funciones. El coordinador ve todo; el auxiliar, el trámite, los pagos y la conciliación; Cartera / Jurídica, el cobro; Contabilidad, las conciliaciones y los reportes; el colaborador, solo sus incapacidades.</p>'),
+  ('Primeros pasos', 'incapacidades', '¿Qué es el recuadro con borde verde en el detalle?',
+   '<p>Es el siguiente paso de esa incapacidad según su estado: cargar documentos, radicar, registrar la respuesta de la entidad o registrar el pago.</p>'),
+
+  ('Registro y documentos', 'registro incapacidades panel', '¿Cómo registro una incapacidad?',
+   '<ol><li>Entre a <b>Registrar incapacidad</b>.</li><li>Elija el colaborador y el tipo de evento.</li><li>Escriba las fechas y el diagnóstico.</li><li>Adjunte los soportes escaneados.</li><li>Clic en <b>Registrar incapacidad</b>.</li></ol><p>El sistema calcula los días y el plazo de transcripción, y verifica los documentos.</p>'),
+  ('Registro y documentos', 'registro incapacidades', '¿Qué documentos exige cada tipo de incapacidad?',
+   '<ul><li><b>Enfermedad general:</b> certificado; epicrisis si supera 2 días.</li><li><b>Accidente de tránsito:</b> certificado, epicrisis y FURIPS.</li><li><b>Accidente laboral:</b> certificado y epicrisis.</li><li><b>Licencia de maternidad:</b> certificado, epicrisis, nacido vivo, registro civil y documento de identidad.</li><li><b>Licencia de paternidad:</b> epicrisis, nacido vivo, registro civil y documento de la madre.</li></ul>'),
+  ('Registro y documentos', 'registro', '¿Cuándo se exige la epicrisis?',
+   '<p>En enfermedad general, cuando la incapacidad supera 2 días. En accidentes de tránsito y en licencias, siempre. En accidente laboral, siempre. No se exige en enfermedad general ni laboral si la EPS ya transcribió la incapacidad.</p>'),
+  ('Registro y documentos', 'incapacidades registro', '¿Por qué quedó en «Documentación incompleta»?',
+   '<p>Falta al menos un documento exigido para ese tipo de evento. El sistema le envía un correo al colaborador con la lista y un plazo de 3 días hábiles. Si no los entrega, se envía un segundo llamado y se avisa a la coordinación.</p>'),
+  ('Registro y documentos', 'incapacidades', '¿Cómo cargo un documento que faltaba?',
+   '<p>Abra la incapacidad. En el recuadro <b>Faltan documentos</b> elija el tipo, adjunte el archivo y clic en <b>Cargar documentos</b>. Si queda completa, pasa a Verificada. El colaborador también lo puede hacer desde <b>Mis incapacidades</b>.</p>'),
+  ('Registro y documentos', 'registro', '¿Cómo registro una prórroga?',
+   '<p>Al registrar, en <b>¿Es prórroga de otra?</b> elija la incapacidad inicial. Debe empezar después de la inicial y no más de 30 días después. Los días se acumulan para aplicar el 67 % o el 50 %.</p>'),
+  ('Registro y documentos', 'registro', '¿Qué pasa si la incapacidad se entrega tarde?',
+   '<p>El plazo es de 2 días después de conferida. Si se entrega después, se registra igual y queda la observación de entrega fuera de plazo.</p>'),
+  ('Registro y documentos', 'registro incapacidades transcripcion', '¿Qué archivos puedo adjuntar?',
+   '<p>PDF, PNG o JPG de máximo 10 MB. Se guardan cifrados y solo los roles autorizados los pueden abrir.</p>'),
+  ('Registro y documentos', 'registro', '¿Por qué dice que las fechas se cruzan?',
+   '<p>El colaborador ya tiene una incapacidad registrada en esas fechas. Revise las fechas o, si es una continuación, regístrela como prórroga.</p>'),
+
+  ('Transcripción y valor a reconocer', 'transcripcion incapacidades', '¿Cómo registro la transcripción?',
+   '<p>Radique la incapacidad en el portal, el correo o la oficina de la entidad. Luego abra la incapacidad, clic en <b>Registrar transcripción</b>, escriba el radicado, la fecha y el canal, y adjunte la evidencia.</p>'),
+  ('Transcripción y valor a reconocer', 'transcripcion admin', '¿Cuál es el plazo para transcribir en cada entidad?',
+   '<ul><li>Salud Total: 12 meses; accidente de tránsito, 15 días.</li><li>Nueva EPS, SOS, Asmet Salud, Famisanar y ARL SURA: 12 meses.</li><li>Sanitas: 3 años.</li><li>SURA EPS: 150 días.</li><li>Licencia de paternidad: 30 días desde el nacimiento.</li></ul><p>La fecha límite aparece en el detalle de cada incapacidad.</p>'),
+  ('Transcripción y valor a reconocer', 'transcripcion incapacidades', '¿Cómo se calcula el valor a reconocer?',
+   '<p>Valor diario = IBC ÷ 30.</p><ul><li>Días 1 y 2: empresa, 100 %.</li><li>Días 3 a 90: EPS, 67 %.</li><li>Días 91 a 180: EPS, 50 %.</li><li>Desde el día 181: fondo de pensiones.</li></ul><p>Ejemplo: IBC de $3.000.000 y 10 días → la empresa paga $200.000 y la EPS $536.000. En las prórrogas se siguen contando los días acumulados. Las incapacidades laborales y las licencias se reconocen al 100 %.</p>'),
+  ('Transcripción y valor a reconocer', 'transcripcion incapacidades pagos', '¿Qué hago si la entidad rechaza la incapacidad?',
+   '<p>Abra la incapacidad y registre el rechazo con la causal. Corrija lo que pidió la entidad y vuelva a registrar la transcripción con el nuevo radicado.</p>'),
+
+  ('Pagos y cobro', 'pagos incapacidades', '¿Cómo registro la aceptación de la entidad?',
+   '<p>En la incapacidad transcrita, en <b>Respuesta de la entidad</b>, escriba el tiempo de pago en días y clic en <b>Registrar aceptación</b>. Pasa a Cobrada con la fecha de pago esperada.</p>'),
+  ('Pagos y cobro', 'pagos incapacidades', '¿Cómo registro un pago parcial?',
+   '<p>Registre el pago con el valor que llegó. El sistema guarda el saldo pendiente y la incapacidad sigue en Cobrada hasta completar el pago.</p>'),
+  ('Pagos y cobro', 'pagos', '¿Qué es la solicitud de pago semanal?',
+   '<p>Es un Excel con las incapacidades cobradas que tienen saldo, agrupadas por entidad, para enviarlo en el seguimiento semanal. Se descarga en <b>Aceptaciones y pagos</b>.</p>'),
+  ('Pagos y cobro', 'cobro pagos', '¿Cuándo se inicia el cobro persuasivo?',
+   '<p>Cuando la entidad no paga en el tiempo acordado. Las entidades atrasadas aparecen en <b>Gestión de cobro</b> y desde ahí se inicia el cobro.</p>'),
+  ('Pagos y cobro', 'cobro', '¿Cuándo pasa un cobro a Cartera o a Jurídica?',
+   '<p>A Cartera, cuando ya se enviaron los dos requerimientos y pasaron 180 días sin pago, o si la EPS es insolvente o está en liquidación. A Jurídica, cuando la entidad se niega a pagar.</p>'),
+  ('Pagos y cobro', 'cobro', '¿Quién puede dar de baja una deuda?',
+   '<p>Solo desde la etapa Jurídico. Las incapacidades de esa gestión quedan en estado Dada de baja.</p>'),
+
+  ('Conciliación y cierre', 'conciliacion', '¿Qué archivo necesito para conciliar?',
+   '<p>Un CSV o Excel con tres columnas: fecha, referencia y valor. La fecha puede ir como AAAA-MM-DD o DD/MM/AAAA. La referencia debe ser la misma que se registró en el pago.</p>'),
+  ('Conciliación y cierre', 'conciliacion', '¿Qué pasa si la conciliación tiene diferencias?',
+   '<p>La conciliación queda abierta y se avisa a Contabilidad. Las diferencias pueden ser un pago no identificado, un valor distinto o un pago registrado que no está en el extracto. Después de corregir, se concilia de nuevo el periodo.</p>'),
+  ('Conciliación y cierre', 'conciliacion incapacidades', '¿Por qué aparece la epicrisis como destruida?',
+   '<p>Al conciliar sin diferencias, el expediente se cierra y se destruyen la historia clínica y la epicrisis, por tratarse de información médica confidencial. El certificado y los demás soportes se conservan.</p>'),
+
+  ('Alertas, reportes y analítica', 'alertas panel', '¿Cada cuánto se revisan las alertas?',
+   '<p>Una vez al día, de forma automática. También se puede ejecutar la revisión en cualquier momento desde <b>Alertas</b>.</p>'),
+  ('Alertas, reportes y analítica', 'alertas panel', '¿Qué alertas genera el sistema?',
+   '<ul><li>Documentos no entregados en 3 días hábiles.</li><li>Transcripción por vencer (15 días) o vencida.</li><li>Pago atrasado de una entidad.</li><li>Colaborador con 120 días de incapacidad acumulados.</li><li>Cuenta bloqueada y conciliación con diferencias.</li></ul>'),
+  ('Alertas, reportes y analítica', 'alertas', '¿Dónde veo los correos que envió el sistema?',
+   '<p>En <b>Correos enviados</b> aparece cada notificación con su destinatario y su contenido.</p>'),
+  ('Alertas, reportes y analítica', 'reportes', '¿Qué reportes puedo descargar?',
+   '<ul><li>Ausentismo del mes, para Seguridad y Salud en el Trabajo.</li><li>Cartera por entidad.</li><li>Pagos recibidos del mes.</li></ul><p>Todos en PDF o Excel.</p>'),
+  ('Alertas, reportes y analítica', 'reportes', '¿Cómo se calcula la analítica?',
+   '<p>La probabilidad de rechazo usa el historial de respuestas de cada entidad. La prioridad de cobro combina el saldo vencido, los días de mora y la probabilidad de rechazo, en una escala de 0 a 100.</p>'),
+
+  ('Cuenta y seguridad', 'cuenta', 'Olvidé mi contraseña',
+   '<p>Pida al coordinador de Administración de Personal que le asigne una nueva desde <b>Usuarios</b>.</p>'),
+  ('Cuenta y seguridad', 'cuenta', 'Mi cuenta está bloqueada',
+   '<p>La cuenta se bloquea después de 5 intentos fallidos y el coordinador recibe un aviso. Él la puede desbloquear desde <b>Usuarios</b>.</p>'),
+  ('Cuenta y seguridad', 'cuenta', '¿Cómo cierro sesión?',
+   '<p>Con el botón de salida que está arriba a la derecha, junto a su nombre.</p>'),
+
+  ('Administración', 'admin', '¿Cómo creo un usuario?',
+   '<p>En <b>Usuarios</b>, clic en <b>Crear usuario</b>. Elija el rol y, si es un colaborador, asócielo para que vea sus incapacidades.</p>'),
+  ('Administración', 'admin', '¿Cómo agrego un colaborador?',
+   '<p>En <b>Colaboradores</b>, clic en <b>Agregar colaborador</b>, con su documento, IBC, correo, EPS y ARL.</p>'),
+  ('Administración', 'admin transcripcion', '¿Cómo cambio un plazo, un documento exigido o un porcentaje?',
+   '<p>En <b>Parámetros</b>. Los cambios aplican a los registros nuevos.</p>'),
+] %}
+{% set categoriasLogin = ['Primeros pasos', 'Cuenta y seguridad'] %}
+
+<button type="button" class="ayudas-boton" id="botonAyudas" aria-haspopup="dialog" aria-controls="panelAyudas" aria-expanded="false">
+  <span class="burbuja"><svg class="icono"><use href="#i-ayuda"/></svg></span>
+  <span class="texto">Menú de ayudas</span>
+</button>
+<div class="ayudas-velo" id="veloAyudas" hidden></div>
+<aside class="ayudas-panel" id="panelAyudas" role="dialog" aria-modal="true" aria-labelledby="tituloAyudas" data-contexto="{{ contexto }}" hidden>
+  <div class="ayudas-cabecera">
+    <div class="titulo">
+      <h2 id="tituloAyudas"><svg class="icono"><use href="#i-ayuda"/></svg>Menú de ayudas</h2>
+      <button type="button" class="boton-icono" id="cerrarAyudas" aria-label="Cerrar el menú de ayudas"><svg class="icono"><use href="#i-cerrar"/></svg></button>
+    </div>
+    <div class="ayudas-buscar">
+      <svg class="icono"><use href="#i-buscar"/></svg>
+      <input type="search" id="buscarAyudas" placeholder="Buscar en el menú de ayudas" aria-label="Buscar en el menú de ayudas" autocomplete="off">
+    </div>
+  </div>
+  <div class="ayudas-cuerpo">
+    <section class="ayudas-seccion sugeridas" id="ayudasSugeridas" hidden>
+      <h3><svg class="icono"><use href="#i-chispa"/></svg>Para esta pantalla</h3>
+    </section>
+    {% set ns = namespace(actual='') %}
+    {% for categoria, etiquetas, pregunta, respuesta in preguntas
+         if current_user.is_authenticated or categoria in categoriasLogin %}
+      {% if categoria != ns.actual %}
+        {% if ns.actual %}</section>{% endif %}
+        <section class="ayudas-seccion" data-categoria><h3>{{ categoria }}</h3>
+        {% set ns.actual = categoria %}
+      {% endif %}
+      <details class="pregunta" data-etiquetas="{{ etiquetas }}">
+        <summary>{{ pregunta }}</summary>
+        <div class="respuesta">{{ respuesta|safe }}</div>
+      </details>
+      {% if loop.last %}</section>{% endif %}
+    {% endfor %}
+    <p class="ayudas-sin-resultados" id="ayudasSinResultados">No hay preguntas con esas palabras.</p>
+  </div>
+  <div class="ayudas-pie">
+    <svg class="icono"><use href="#i-soporte"/></svg>
+    <span>¿Necesita más ayuda? Escriba a <a href="mailto:coordinacion.personal@empresa.com">coordinacion.personal@empresa.com</a></span>
+  </div>
+</aside>

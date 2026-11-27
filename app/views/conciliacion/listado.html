@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}Conciliación{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>Conciliación de pagos</h1>
+  </div>
+</div>
+
+<div class="columnas">
+  <div>
+    {% if current_user.tienePermiso('conciliar') %}
+    <form class="bloque siguiente" method="post" enctype="multipart/form-data">
+      {{ csrf() }}
+      <h2><svg class="icono"><use href="#i-conciliar"/></svg>Conciliar un periodo</h2>
+      <div class="campos">
+        <div class="campo"><label for="periodo">Periodo</label>
+          <input type="month" id="periodo" name="periodo" required value="{{ periodo }}"></div>
+        <div class="campo"><label for="extracto">Extracto (CSV o Excel)</label>
+          <input type="file" id="extracto" name="extracto" required accept=".csv,.xlsx"></div>
+      </div>
+      <div class="pie-formulario">
+        <button class="boton" type="submit"><svg class="icono"><use href="#i-conciliar"/></svg>Conciliar</button>
+        <a class="boton secundario" href="{{ url_for('conciliacion.extractoEjemplo', periodo=periodo) }}"><svg class="icono"><use href="#i-descargar"/></svg>Extracto de prueba</a>
+      </div>
+    </form>
+    {% endif %}
+
+    <section class="bloque">
+      <h2>Conciliaciones</h2>
+      {% if conciliaciones %}
+      <div class="tabla-envoltura"><table>
+        <thead><tr><th>Periodo</th><th>Fecha</th><th>Estado</th><th class="num">Extracto</th><th class="num">Registrado</th><th class="num">Diferencia</th></tr></thead>
+        <tbody>{% for c in conciliaciones %}
+          <tr><td><a class="fila-enlace" href="{{ url_for('conciliacion.detalle', id_=c.id) }}">{{ c.periodo }}</a></td>
+            <td class="tab">{{ c.fecha|fecha }}</td>
+            <td><span class="estado {{ 'estado-CERRADA' if c.cerrada else 'estado-RECHAZADA' }}">{{ c.estadoTexto }}</span></td>
+            <td class="num">{{ c.totalExtracto|pesos }}</td><td class="num">{{ c.totalRegistrado|pesos }}</td>
+            <td class="num {{ 'vencido' if c.diferencia }}">{{ c.diferencia|pesos }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="vacio">Todavía no hay conciliaciones.</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="bloque">
+    <h2>Pagos registrados del periodo</h2>
+    <form method="get" class="acciones" style="margin-bottom:.75rem"><input type="month" name="periodo" value="{{ periodo }}" aria-label="Periodo" style="flex:1">
+      <button class="boton secundario pequeno" type="submit">Ver</button></form>
+    {% if pagosPeriodo %}
+    <ul class="lista-simple">
+      {% for p in pagosPeriodo %}
+      <li><span>{{ p.referencia }}<br><span class="suave pequeno">{{ p.fecha|fecha }} · {{ p.entidad.nombre }} · {{ 'conciliado' if p.conciliado else 'sin conciliar' }}</span></span>
+        <span class="num">{{ p.valor|pesos }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="vacio">No hay pagos registrados en este periodo.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

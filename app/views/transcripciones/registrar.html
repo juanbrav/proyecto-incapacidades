@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, plazo %}
+{% block titulo %}Registrar transcripción{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <div class="miga"><a href="{{ url_for('incapacidades.detalle', id_=inc.id) }}">{{ inc.consecutivo }}</a></div>
+    <h1>Registrar transcripción</h1>
+  </div>
+</div>
+<div class="columnas">
+  <form method="post" enctype="multipart/form-data" class="bloque">
+    {{ csrf() }}
+    <div class="campos">
+      <div class="campo"><label for="radicado">Número de radicado</label>
+        <input type="text" id="radicado" name="radicado" required maxlength="40" value="{{ formulario.radicado or '' }}"></div>
+      <div class="campo"><label for="fecha">Fecha de radicación</label>
+        <input type="date" id="fecha" name="fecha" required max="{{ hoy.isoformat() }}" value="{{ formulario.fecha or hoy.isoformat() }}"></div>
+      <div class="campo"><label for="canal">Canal</label>
+        <select id="canal" name="canal">
+          {% for clave, texto in CANALES.items() %}
+          <option value="{{ clave }}" {% if (formulario.canal or inc.entidad.canalTranscripcion) == clave %}selected{% endif %}>{{ texto }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="campo"><label for="evidencia">Evidencia de radicación</label>
+        <input type="file" id="evidencia" name="evidencia" accept=".pdf,.png,.jpg,.jpeg"></div>
+    </div>
+    <div class="pie-formulario">
+      <button class="boton" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Registrar transcripción</button>
+      <a href="{{ url_for('incapacidades.detalle', id_=inc.id) }}">Cancelar</a>
+    </div>
+  </form>
+  <section class="bloque">
+    <h2><svg class="icono"><use href="#i-archivo"/></svg>Resumen</h2>
+    <dl class="datos">
+      <dt>Colaborador</dt><dd>{{ inc.colaborador.nombres }}</dd>
+      <dt>Días</dt><dd class="num">{{ inc.dias }}{% if inc.prorrogaDe %} (acumula {{ inc.diasAcumulados() }}){% endif %}</dd>
+      <dt>IBC</dt><dd class="num">{{ inc.colaborador.ibc|pesos }}</dd>
+      <dt>Plazo</dt><dd>{{ plazo(inc.fechaLimiteTranscripcion, hoy) }}</dd>
+      <dt>Rechazo estimado</dt><dd>{{ (probabilidad * 100)|round|int }} % en {{ inc.entidad.nombre }}</dd>
+    </dl>
+    {% if inc.estado.value == 'RECHAZADA' %}
+    <p class="nota aviso pequeno" style="margin-top:1rem"><strong>Causal del rechazo anterior:</strong> {{ inc.transcripcionVigente().causalRechazo }}</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

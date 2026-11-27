@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Colaboradores{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Colaboradores</h1></div>
+  <div class="acciones"><a class="boton" href="{{ url_for('admin.colaboradorFormulario') }}"><svg class="icono"><use href="#i-mas"/></svg>Agregar colaborador</a></div>
+</div>
+<section class="bloque">
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Nombre</th><th>Documento</th><th>Cargo</th><th>EPS</th><th>ARL</th><th class="num">IBC</th><th class="num">Activas</th></tr></thead>
+    <tbody>{% for c in colaboradores %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('admin.colaboradorFormulario', id_=c.id) }}">{{ c.nombres }}</a></td>
+        <td class="num">{{ c.documento }}</td><td>{{ c.cargo or '—' }}</td>
+        <td>{{ c.eps.nombre if c.eps else '—' }}</td><td>{{ c.arl.nombre if c.arl else '—' }}</td>
+        <td class="num">{{ c.ibc|pesos }}</td>
+        <td class="num"><a href="{{ url_for('incapacidades.listado', texto=c.documento) }}">{{ c.incapacidadesActivas()|length }}</a></td></tr>
+    {% else %}<tr><td colspan="7" class="vacio">No hay colaboradores registrados.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

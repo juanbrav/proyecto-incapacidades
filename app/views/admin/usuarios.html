@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Usuarios</h1></div>
+  <div class="acciones"><a class="boton" href="{{ url_for('admin.usuarioFormulario') }}"><svg class="icono"><use href="#i-mas"/></svg>Crear usuario</a></div>
+</div>
+<section class="bloque">
+  <div class="tabla-envoltura"><table>
+    <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Colaborador</th><th>Estado</th><th></th></tr></thead>
+    <tbody>{% for u in usuarios %}
+      <tr><td><a class="fila-enlace" href="{{ url_for('admin.usuarioFormulario', id_=u.id) }}">{{ u.nombreUsuario }}</a></td>
+        <td>{{ u.correo }}</td><td>{{ u.rol.descripcion }}</td><td>{{ u.colaborador.nombres if u.colaborador else '—' }}</td>
+        <td>{% if not u.activo %}<span class="estado">Inactivo</span>{% elif u.bloqueado %}<span class="estado estado-DADA_DE_BAJA">Bloqueado</span>{% else %}<span class="estado estado-VERIFICADA">Activo</span>{% endif %}</td>
+        <td>{% if u.bloqueado %}<form method="post" action="{{ url_for('admin.desbloquear', id_=u.id) }}">{{ csrf() }}
+          <button class="boton pequeno secundario" type="submit">Desbloquear</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

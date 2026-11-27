@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block titulo %}{{ 'Editar usuario' if usuario else 'Crear usuario' }}{% endblock %}
+{% block contenido %}
+{% set f = formulario if formulario else {} %}
+<div class="encabezado">
+  <div><div class="miga"><a href="{{ url_for('admin.usuarios') }}">Usuarios</a></div>
+    <h1>{{ 'Editar ' ~ usuario.nombreUsuario if usuario else 'Crear usuario' }}</h1></div>
+</div>
+<form method="post" class="bloque" style="max-width:760px">
+  {{ csrf() }}
+  <div class="campos">
+    <div class="campo"><label for="nombreUsuario">Usuario</label>
+      <input type="text" id="nombreUsuario" name="nombreUsuario" required autocomplete="off"
+             value="{{ f.nombreUsuario or (usuario.nombreUsuario if usuario else '') }}"></div>
+    <div class="campo"><label for="correo">Correo</label>
+      <input type="email" id="correo" name="correo" required value="{{ f.correo or (usuario.correo if usuario else '') }}"></div>
+    <div class="campo"><label for="rol_id">Rol</label>
+      <select id="rol_id" name="rol_id" required>
+        {% for r in roles %}<option value="{{ r.id }}" {% if (f.rol_id or (usuario.rol_id if usuario else ''))|string == r.id|string %}selected{% endif %}>{{ r.descripcion }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="colaborador_id">Colaborador asociado</label>
+      <select id="colaborador_id" name="colaborador_id"><option value="">Ninguno</option>
+        {% set actual = f.colaborador_id or (usuario.colaborador.id if usuario and usuario.colaborador else '') %}
+        {% for c in colaboradores %}<option value="{{ c.id }}" {% if actual|string == c.id|string %}selected{% endif %}>{{ c.nombres }}</option>{% endfor %}
+      </select></div>
+    <div class="campo"><label for="clave">{{ 'Nueva contraseña' if usuario else 'Contraseña' }}</label>
+      <input type="password" id="clave" name="clave" autocomplete="new-password" minlength="8" {% if not usuario %}required{% endif %}></div>
+    <div class="campo"><label for="activo">Estado</label>
+      <select id="activo" name="activo">
+        <option value="1" {% if not usuario or usuario.activo %}selected{% endif %}>Activo</option>
+        <option value="0" {% if usuario and not usuario.activo %}selected{% endif %}>Inactivo</option>
+      </select></div>
+  </div>
+  <div class="pie-formulario"><button class="boton" type="submit">Guardar usuario</button>
+    <a href="{{ url_for('admin.usuarios') }}">Cancelar</a></div>
+</form>
+{% endblock %}

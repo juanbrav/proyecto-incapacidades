@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, filaSoporte %}
+{% block titulo %}Registrar incapacidad{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <div class="miga"><a href="{{ url_for('incapacidades.listado') }}">Incapacidades</a></div>
+    <h1>Registrar incapacidad</h1>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="columnas">
+  {{ csrf() }}
+  <div>
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-archivo"/></svg>Datos de la incapacidad</h2>
+      <div class="campos">
+        <div class="campo ancho">
+          <label for="colaborador_id">Colaborador</label>
+          <select id="colaborador_id" name="colaborador_id" required>
+            <option value="">Seleccione…</option>
+            {% for c in colaboradores %}
+            <option value="{{ c.id }}" {% if formulario.colaborador_id == c.id|string %}selected{% endif %}>{{ c.nombres }} · {{ c.documento }}</option>
+            {% endfor %}
+          </select>
+          <span class="ayuda" id="afiliacion" aria-live="polite"></span>
+        </div>
+        <div class="campo">
+          <label for="tipoEvento">Tipo de evento</label>
+          <select id="tipoEvento" name="tipoEvento" required>
+            {% for clave, texto in TIPOS_EVENTO.items() %}
+            <option value="{{ clave }}" {% if formulario.tipoEvento == clave %}selected{% endif %}>{{ texto }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="campo">
+          <label for="entidad_id">Entidad que transcribe</label>
+          <select id="entidad_id" name="entidad_id">
+            <option value="">La del colaborador</option>
+            {% for e in entidades %}<option value="{{ e.id }}" {% if formulario.entidad_id == e.id|string %}selected{% endif %}>{{ e.nombre }} ({{ e.tipo }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="campo">
+          <label for="fechaInicio">Fecha de inicio</label>
+          <input type="date" id="fechaInicio" name="fechaInicio" required value="{{ formulario.fechaInicio or '' }}">
+        </div>
+        <div class="campo">
+          <label for="fechaFin">Fecha de fin</label>
+          <input type="date" id="fechaFin" name="fechaFin" value="{{ formulario.fechaFin or '' }}">
+        </div>
+        <div class="campo ancho">
+          <label for="diagnostico">Diagnóstico</label>
+          <input type="text" id="diagnostico" name="diagnostico" required maxlength="200"
+                 placeholder="Código CIE-10 y descripción" value="{{ formulario.diagnostico or '' }}">
+        </div>
+        <div class="campo">
+          <label for="fechaEntrega">Fecha de entrega</label>
+          <input type="date" id="fechaEntrega" name="fechaEntrega" value="{{ formulario.fechaEntrega or hoy.isoformat() }}">
+        </div>
+        <div class="campo" id="campoProrroga">
+          <label for="prorroga_de_id">¿Es prórroga de otra?</label>
+          <select id="prorroga_de_id" name="prorroga_de_id"><option value="">No, es inicial</option></select>
+        </div>
+        <div class="campo" id="campoFurat" hidden>
+          <label for="numeroFURAT">Número del FURAT</label>
+          <input type="text" id="numeroFURAT" name="numeroFURAT" value="{{ formulario.numeroFURAT or '' }}">
+        </div>
+        <div class="campo" id="campoNacimiento" hidden>
+          <label for="fechaNacimiento">Fecha de nacimiento del bebé</label>
+          <input type="date" id="fechaNacimiento" name="fechaNacimiento" value="{{ formulario.fechaNacimiento or '' }}">
+        </div>
+        <div class="campo ancho">
+          <label class="casilla"><input type="checkbox" name="transcritaPorEPS" value="1" {% if formulario.transcritaPorEPS %}checked{% endif %}>
+            Transcrita previamente por la EPS</label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div>
+    <section class="bloque">
+      <h2><svg class="icono"><use href="#i-carpeta"/></svg>Soportes</h2>
+            <div id="listaSoportes">
+        {{ filaSoporte(TIPOS_DOCUMENTO, 'CERTIFICADO') }}
+        {{ filaSoporte(TIPOS_DOCUMENTO, 'EPICRISIS') }}
+      </div>
+      <button type="button" class="boton secundario pequeno" data-agregar-fila="listaSoportes"><svg class="icono"><use href="#i-mas"/></svg>Agregar documento</button>
+      <div class="nota" style="margin-top:1rem" aria-live="polite"><strong class="pequeno">Documentos exigidos</strong><div class="chips" id="requisitos"></div></div>
+    </section>
+    <div class="pie-formulario">
+      <button class="boton" type="submit"><svg class="icono"><use href="#i-ok"/></svg>Registrar incapacidad</button>
+      <a href="{{ url_for('incapacidades.listado') }}">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var requisitos = {
+    ENFERMEDAD_GENERAL: ["Certificado de incapacidad", "Epicrisis (más de 2 días)"],
+    ACCIDENTE_TRANSITO: ["Certificado de incapacidad", "Epicrisis", "FURIPS"],
+    ACCIDENTE_LABORAL: ["Certificado de incapacidad", "Epicrisis", "Número del FURAT"],
+    LICENCIA_MATERNIDAD: ["Certificado de incapacidad", "Epicrisis", "Nacido vivo", "Registro civil", "Documento de identidad"],
+    LICENCIA_PATERNIDAD: ["Epicrisis", "Nacido vivo", "Registro civil", "Documento de la madre"]
+  };
+  var tipo = document.getElementById("tipoEvento");
+  var colaborador = document.getElementById("colaborador_id");
+  function alCambiarTipo() {
+    var caja = document.getElementById("requisitos");
+    caja.innerHTML = "";
+    requisitos[tipo.value].forEach(function (texto) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = texto;
+      caja.appendChild(chip);
+    });
+    document.getElementById("campoFurat").hidden = tipo.value !== "ACCIDENTE_LABORAL";
+    document.getElementById("campoNacimiento").hidden = tipo.value.indexOf("LICENCIA") !== 0;
+  }
+  function alCambiarColaborador() {
+    var info = document.getElementById("afiliacion");
+    var prorroga = document.getElementById("prorroga_de_id");
+    prorroga.length = 1;
+    info.textContent = "";
+    if (!colaborador.value) return;
+    fetch("{{ url_for('incapacidades.datosColaborador', colaborador_id=0) }}".replace("/0", "/" + colaborador.value))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        info.textContent = "EPS: " + (d.eps || "—") + " · ARL: " + (d.arl || "—");
+        d.anteriores.forEach(function (a) {
+          var opcion = new Option(a.texto, a.id);
+          if (a.id === Number("{{ formulario.prorroga_de_id or 0 }}")) opcion.selected = true;
+          prorroga.add(opcion);
+        });
+      });
+  }
+  tipo.addEventListener("change", alCambiarTipo);
+  colaborador.addEventListener("change", alCambiarColaborador);
+  alCambiarTipo();
+  alCambiarColaborador();
+})();
+</script>
+{% endblock %}

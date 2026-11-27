@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "macros.html" import estado, plazo %}
+{% block titulo %}{{ 'Mis incapacidades' if soloPropias else 'Incapacidades' }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <h1>{{ 'Mis incapacidades' if soloPropias else 'Incapacidades' }}</h1>
+  </div>
+  {% if current_user.tienePermiso('incapacidades') %}
+  <div class="acciones"><a class="boton" href="{{ url_for('incapacidades.nueva') }}"><svg class="icono"><use href="#i-mas"/></svg>Registrar incapacidad</a></div>
+  {% endif %}
+</div>
+
+{% if not soloPropias %}
+<form class="bloque filtros" method="get" role="search">
+  <div class="campo"><label for="texto">Buscar</label>
+    <input type="search" id="texto" name="texto" value="{{ filtros.texto or '' }}" placeholder="Consecutivo, nombre o documento"></div>
+  <div class="campo corto"><label for="estado">Estado</label>
+    <select id="estado" name="estado"><option value="">Todos</option>
+      {% for e, texto in estados.items() %}<option value="{{ e.value }}" {% if filtros.estado == e.value %}selected{% endif %}>{{ texto }}</option>{% endfor %}
+    </select></div>
+  <div class="campo corto"><label for="entidad_id">Entidad</label>
+    <select id="entidad_id" name="entidad_id"><option value="">Todas</option>
+      {% for en in entidades %}<option value="{{ en.id }}" {% if filtros.entidad_id == en.id|string %}selected{% endif %}>{{ en.nombre }}</option>{% endfor %}
+    </select></div>
+  <div class="campo corto"><label for="periodo">Periodo</label>
+    <input type="month" id="periodo" name="periodo" value="{{ filtros.periodo or '' }}"></div>
+  <div class="acciones"><button class="boton" type="submit"><svg class="icono"><use href="#i-buscar"/></svg>Filtrar</button>
+    <a class="boton secundario" href="{{ url_for('incapacidades.listado') }}">Limpiar</a></div>
+</form>
+{% endif %}
+
+<section class="bloque">
+  {% if incapacidades %}
+  <p class="suave pequeno">{{ incapacidades|length }} {{ 'incapacidad' if incapacidades|length == 1 else 'incapacidades' }}</p>
+  <div class="tabla-envoltura">
+  <table>
+    <thead><tr>
+      <th>Consecutivo</th>{% if not soloPropias %}<th>Colaborador</th>{% endif %}<th>Tipo</th><th>Fechas</th>
+      <th class="num">Días</th><th>Entidad</th><th>Estado</th><th>Límite de transcripción</th>
+    </tr></thead>
+    <tbody>
+    {% for i in incapacidades %}
+      <tr>
+        <td><a class="fila-enlace" href="{{ url_for('incapacidades.detalle', id_=i.id) }}">{{ i.consecutivo }}</a></td>
+        {% if not soloPropias %}<td>{{ i.colaborador.nombres }}<br><span class="suave pequeno">{{ i.colaborador.documento }}</span></td>{% endif %}
+        <td>{{ i.tipoEventoTexto }}{% if i.prorrogaDe %}<br><span class="suave pequeno">Prórroga de {{ i.prorrogaDe.consecutivo }}</span>{% endif %}</td>
+        <td class="tab">{{ i.fechaInicio|fecha }}<br><span class="suave">a {{ i.fechaFin|fecha }}</span></td>
+        <td class="num">{{ i.dias }}</td>
+        <td>{{ i.entidad.nombre }}</td>
+        <td>{{ estado(i.estado) }}</td>
+        <td>{% if i.estado.value in ('VERIFICADA', 'RECHAZADA', 'RECIBIDA', 'DOC_INCOMPLETA') %}{{ plazo(i.fechaLimiteTranscripcion, hoy) }}{% else %}<span class="suave">—</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="vacio">{{ 'Usted no tiene incapacidades registradas.' if soloPropias else 'No hay incapacidades con estos filtros.' }}</p>
+  {% endif %}
+</section>
+{% endblock %}
